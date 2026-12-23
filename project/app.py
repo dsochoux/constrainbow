@@ -453,6 +453,14 @@ EVENT_FIELDS = {
     "report": {"count": int},
 }
 
+# crawlers (Google's, Meta's...) load the page in a real browser, so they send visits too, often as a new
+# player each time. Honest ones say so in the User-Agent, as "(compatible; Googlebot/2.1; +http://...)";
+# browsers people use always start with Mozilla/ and have none of these. (Not plain "bot": Cubot makes phones)
+BOT_PATTERN = re.compile(r"compatible;|bot/|crawler|spider|headless|https?://", re.IGNORECASE)
+
+def is_bot(user_agent):
+    return "Mozilla/" not in user_agent or BOT_PATTERN.search(user_agent) is not None
+
 def check_event_field(value, check):
     if check is bool:
         return isinstance(value, bool)
@@ -467,6 +475,8 @@ def check_event_field(value, check):
 
 @app.route('/log-event', methods=['POST'])
 def log_event():
+    if is_bot(request.headers.get('User-Agent', '')):
+        return '', 204  # not a player: pretend it worked, but log nothing
     data = request.get_json(silent=True) or {}
     event = data.get('event')
     if event not in EVENT_FIELDS:
